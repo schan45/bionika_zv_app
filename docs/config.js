@@ -1,7 +1,7 @@
 // Csak publikus klienskulcs! SOHA ne másolj ide sb_secret_... vagy service_role kulcsot.
 window.BIONIKA_CONFIG = Object.freeze({
-  supabaseUrl: "https://YOUR_PROJECT_REF.supabase.co",
-  publishableKey: "YOUR_SUPABASE_PUBLISHABLE_KEY",
+  supabaseUrl: "https://qhtjnsnwsoyrgscpvcnh.supabase.co",
+  publishableKey: "sb_publishable_hOOfMc7jOfUsfvIMDvnpiQ_21ZrSPqB",
   bucket: "study-materials",
   loginFunction: "username-login"
 });
