@@ -1,0 +1,5 @@
+project_id = "bionika-zarovizsga"
+
+[functions.username-login]
+# A bejelentkezéskor még nincs JWT. A függvény saját ellenőrzést és rate limitet használ.
+verify_jwt = false

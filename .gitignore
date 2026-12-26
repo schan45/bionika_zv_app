@@ -1,0 +1,14 @@
+# A private-materials könyvtár SOHA ne kerüljön a nyilvános repositoryba.
+private-materials/
+*.zip
+*.pdf
+.env
+.env.*
+!.env.example
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
+node_modules/
+__pycache__/
+.DS_Store
+Thumbs.db

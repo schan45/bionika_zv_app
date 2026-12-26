@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Interaktív záróvizsga-felkészítő elektrofiziológiából és orvosi képalkotásból.">
+<title>Bionika · Záróvizsga-stúdió</title><meta name="referrer" content="no-referrer"><link rel="stylesheet" href="style.css?v=3"><link rel="stylesheet" href="auth.css">
+</head>
+<body>
+<main id="authScreen" class="auth-shell">
+<section class="auth-intro">
+  <div class="auth-brand"><span class="auth-logo">∿</span><div><strong>BIONIKA</strong><small> Záróvizsga-stúdió</small></div></div>
+  <div class="auth-welcome"><p class="auth-kicker">MOLEKULÁRIS BIONIKA · ZÁRÓVIZSGA</p><h1>Tanulj a saját tempódban.</h1><p>Elektrofiziológia és orvosi képalkotás: interaktív felkészülés, egy helyen.</p></div>
+  <div class="auth-visual"><svg viewBox="0 0 600 170" role="img" aria-label="Szemléltető bioelektromos jel"><path d="M0 85 H600 M0 40 H600 M0 130 H600 M80 0 V170 M160 0 V170 M240 0 V170 M320 0 V170 M400 0 V170 M480 0 V170 M560 0 V170" stroke="#90d5c7" stroke-opacity=".18" fill="none"/><path d="M0 86 C25 86 31 75 55 86 L92 86 L112 72 L127 105 L143 23 L157 145 L172 86 L220 86 C255 48 275 86 298 86 L342 86 L362 72 L377 105 L393 23 L407 145 L422 86 L470 86 C505 48 525 86 548 86 H600" stroke="#7cf1cc" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <p class="auth-note">A tananyag csak jóváhagyott felhasználóknak érhető el.</p>
+</section>
+<section class="auth-panel" aria-label="Fiók">
+  <div class="auth-card">
+    <div id="authLoading" class="auth-loading" role="status"><span class="auth-spinner"></span> Hozzáférés ellenőrzése…</div>
+    <div id="authLogin" hidden>
+      <h2>Bejelentkezés</h2><p class="auth-muted">Lépj be a saját tanulófiókodba.</p>
+      <form id="loginForm" class="auth-form">
+        <label for="loginIdentifier">Felhasználónév vagy e-mail-cím</label><input id="loginIdentifier" name="identifier" type="text" autocomplete="username" required maxlength="254" autocapitalize="none" spellcheck="false">
+        <label for="loginPassword">Jelszó</label><input id="loginPassword" name="password" type="password" autocomplete="current-password" required maxlength="512">
+        <button class="auth-primary" id="loginButton" type="submit">Bejelentkezés</button>
+      </form>
+      <button id="forgotButton" type="button" class="auth-link">Elfelejtettem a jelszavam</button>
+      <p class="auth-fine">A hozzáférést az alkalmazás kezelője adja meg.</p>
+    </div>
+    <div id="authForgot" hidden>
+      <h2>Jelszó-visszaállítás</h2><p class="auth-muted">Add meg a fiókodhoz kapcsolt e-mail-címet.</p>
+      <form id="forgotForm" class="auth-form"><label for="recoveryEmail">E-mail-cím</label><input id="recoveryEmail" type="email" autocomplete="email" required maxlength="254"><button class="auth-primary" id="forgotSubmit" type="submit">Visszaállító e-mail kérése</button></form>
+      <button type="button" id="backLogin" class="auth-link">Vissza a bejelentkezéshez</button>
+    </div>
+    <div id="authRecover" hidden>
+      <h2>Új jelszó beállítása</h2><p class="auth-muted">Legalább 12 karakteres, egyedi jelszót adj meg.</p>
+      <form id="recoverForm" class="auth-form"><label for="newPassword">Új jelszó</label><input id="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="512" required><label for="confirmPassword">Új jelszó ismét</label><input id="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="512" required><button class="auth-primary" id="recoverSubmit" type="submit">Jelszó mentése</button></form>
+      <button type="button" id="cancelRecovery" class="auth-link">Mégse, kijelentkezés</button>
+    </div>
+    <div id="authError" hidden><h2>Nem sikerült megnyitni</h2><p id="authErrorText" class="auth-muted"></p><button class="auth-primary" id="tryAgain" type="button">Újrapróbálkozás</button><button type="button" id="errorSignOut" class="auth-link">Kijelentkezés</button></div>
+    <div id="authMessage" aria-live="polite" role="status" hidden></div>
+  </div>
+</section>
+</main>
+<div class="app" id="studyApp" hidden>
+<aside id="sidebar" class="sidebar">
+ <a href="#" class="brand" id="homeBrand"><span class="brandmark"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M2 14h5l3-7 5 13 3-7h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="13" cy="13" r="11.5" stroke="currentColor" stroke-opacity=".25"/></svg></span><span><b>BIONIKA</b><small>Záróvizsga-stúdió</small></span></a>
+ <button class="nav-home" data-home>⌂ <span>Áttekintés</span></button>
+ <div class="side-label">TANTÁRGYAK</div>
+ <div class="subject-select" id="subjects"></div>
+ <div class="side-label" id="listLabel">TÉTELEK</div>
+ <div class="topic-list" id="topicList"></div>
+ <div class="sidebar-bottom"><div class="tiny">Saját haladásod</div><div class="progressbar"><i id="sideBarProgress"></i></div><div id="sideProgress" class="tiny"></div></div>
+</aside>
+<div class="main">
+ <header class="topbar"><button id="menuToggle" aria-label="Menü" class="menu">☰</button><div class="crumb" id="crumb">Tanulóstúdió <span> / </span> Áttekintés</div><span id="syncStatus" class="sync-status" role="status" aria-live="polite">Haladás betöltve</span><button class="outline" id="retrySync" type="button" hidden>Mentés újra</button><button class="outline" id="drawExam">Tételhúzás</button><button class="avatar" id="openProgress" aria-label="Haladás">◎</button><button class="outline logout" id="logoutButton" type="button">Kijelentkezés</button></header>
+ <main id="main"></main>
+</div></div>
+<dialog id="sourceDialog"><div class="dialogbar"><strong id="dialogTitle">Jegyzet</strong><button class="outline" id="closeDialog">Bezárás ✕</button></div><div id="dialogBody" class="dialogbody"></div></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
+<script src="config.js" defer></script><script src="visuals.js" defer></script><script src="additional-visuals.js?v=3" defer></script><script src="app.js?v=3" defer></script><script src="auth.js" defer></script>
+</body></html>
