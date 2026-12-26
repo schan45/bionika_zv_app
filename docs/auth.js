@@ -3,12 +3,14 @@
   'use strict';
   const cfg = window.BIONIKA_CONFIG || {};
   const $ = (id) => document.getElementById(id);
-  const views = ['authLoading', 'authLogin', 'authForgot', 'authRecover', 'authError'];
+  const views = ['authLoading', 'authLogin', 'authSignup', 'authSignupSent', 'authChooseUsername', 'authForgot', 'authRecover', 'authError'];
   const authScreen = $('authScreen'), studyApp = $('studyApp');
   const message = $('authMessage');
   let client, started = false, booting = false, loggingOut = false, memberId = null, runningApp = null;
   let recovery = new URLSearchParams(location.search).get('mode') === 'recovery' ||
     new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery';
+  let confirming = new URLSearchParams(location.search).get('mode') === 'confirm';
+  let pendingSignupEmail = '';
   const privateImages = new Map(), objectUrls = new Set();
   const pending = new Map();
   let savePromise = null, failedSave = false, membershipTimer = null;
@@ -33,6 +35,16 @@
   function resetUrl() {
     const url = baseUrl(); url.searchParams.set('mode','recovery');
     return url.href;
+  }
+  function confirmationUrl() {
+    const url = baseUrl(); url.searchParams.set('mode','confirm');
+    return url.href;
+  }
+  function cleanUsername(value) {
+    return typeof value === 'string' ? value.trim().toLowerCase() : '';
+  }
+  function validUsername(value) {
+    return /^[a-z0-9_][a-z0-9_.-]{2,31}$/.test(value);
   }
   function validConfig() {
     try {
@@ -149,12 +161,13 @@
     try { sessionStorage.removeItem('bionika-auth-session-v1'); } catch {}
     location.replace(baseUrl().href);
   }
-  async function openWithSession(session) {
+  async function openWithSession(session, requestedUsername = null) {
     if (loggingOut || booting || started) return;
     if (!session) {
       show('authLogin');
       if (recovery) say('A visszaállító hivatkozás lejárt vagy érvénytelen. Kérj újat.', true);
-      recovery = false; history.replaceState(null, '', baseUrl().href);
+      else if (confirming) say('Jelentkezz be az e-mail-címeddel és jelszavaddal. Ha a hivatkozás lejárt, kérj új megerősítő e-mailt.');
+      confirming = false; recovery = false; history.replaceState(null, '', baseUrl().href);
       return;
     }
     if (recovery) { show('authRecover'); return; }
@@ -164,12 +177,32 @@
       const user = await client.auth.getUser();
       if (user.error || !user.data.user) throw Error('AUTH');
       const uid = user.data.user.id;
-      const member = await client.from('study_members').select('user_id,username').eq('user_id', uid).maybeSingle();
+      let member = await client.from('study_members').select('user_id,username').eq('user_id', uid).maybeSingle();
       if (member.error) throw Error('MEMBER_CHECK');
       if (!member.data) {
-        memberId = null;
-        await client.auth.signOut({scope:'local'});
-        show('authLogin'); say('Ehhez a fiókhoz nincs jóváhagyott hozzáférés.', true); return;
+        const proposed = cleanUsername(requestedUsername ?? user.data.user.user_metadata?.study_username);
+        const provision = await client.rpc('study_register_member', {p_username:proposed});
+        if (provision.error) throw Error('REGISTRATION');
+        if (provision.data === 'username_taken' || provision.data === 'invalid_username') {
+          show('authChooseUsername');
+          $('chooseUsername').value = proposed;
+          if (provision.data === 'username_taken') say('Ez a felhasználónév már foglalt. Válassz másikat.',true);
+          else if (proposed) say('A felhasználónév nem megfelelő. Válassz másikat.',true);
+          return;
+        }
+        if (provision.data !== 'created' && provision.data !== 'already_member') {
+          memberId = null;
+          await client.auth.signOut({scope:'local'});
+          show('authLogin'); say(provision.data === 'unverified'
+            ? 'A tanulófiókhoz megerősített e-mail-cím szükséges.'
+            : 'Ehhez a fiókhoz nincs hozzáférés.', true); return;
+        }
+        member = await client.from('study_members').select('user_id,username').eq('user_id',uid).maybeSingle();
+        if (member.error || !member.data) throw Error('MEMBER_CHECK');
+      }
+      if (confirming) {
+        confirming = false;
+        history.replaceState(null,'',baseUrl().href);
       }
       const [material, progress] = await Promise.all([
         client.storage.from(cfg.bucket).download('study-data.json'),
@@ -202,6 +235,7 @@
       const explanations = {
         AUTH:'Nem sikerült ellenőrizni a bejelentkezést. Lépj be újra.',
         MEMBER_CHECK:'Nem sikerült ellenőrizni a felhasználói jogosultságot.',
+        REGISTRATION:'A tanulói profil létrehozása sikertelen. Ellenőrizd, hogy az önregisztrációs SQL-frissítés telepítve van-e, majd próbáld újra.',
         MATERIAL:'A privát tananyag nem érhető el. Ellenőrizd a study-materials bucketet, az RLS-t és a fájlokat.',
         PROGRESS:'Nem sikerült elérni a haladás tábláját.',
         FORMAT:'A tananyagfájl nem a megfelelő formátumú.'
@@ -240,6 +274,70 @@
       say(err.message==='RATE'?'Túl sok próbálkozás. Várj néhány percet.':'Hibás belépési adatok, vagy a fiók nem hozzáférhető.',true);
     } finally { $('loginPassword').value=''; setBusy('loginButton',false); }
   };
+  $('openSignup').onclick = () => show('authSignup');
+  $('signupBack').onclick = () => show('authLogin');
+  $('confirmationBack').onclick = () => show('authLogin');
+  $('signupForm').onsubmit = async ev => {
+    ev.preventDefault(); if (!client || $('signupSubmit').disabled) return;
+    const alias = cleanUsername($('signupUsername').value);
+    const email = $('signupEmail').value.trim();
+    const password = $('signupPassword').value;
+    if (!validUsername(alias)) { say('Adj meg 3–32 karakteres felhasználónevet a megengedett karakterekkel.',true); return; }
+    if (password.length < 12 || new TextEncoder().encode(password).length > 72) {
+      say('A jelszó legalább 12 karakteres és legfeljebb 72 bájtos legyen.',true); return;
+    }
+    if (password !== $('signupPasswordConfirm').value) { say('A két jelszó nem egyezik.',true); return; }
+    setBusy('signupSubmit',true); say('');
+    try {
+      const {data,error} = await client.auth.signUp({
+        email,password,options:{data:{study_username:alias},emailRedirectTo:confirmationUrl()}
+      });
+      if (error) {
+        if (error.status === 429) { say('Túl sok kérés. Várj egy kicsit, majd próbáld újra.',true); return; }
+        if (error.code === 'weak_password') { say('A jelszó nem felel meg a biztonsági követelményeknek.',true); return; }
+        throw Error('SIGNUP');
+      }
+      // Confirm email must remain enabled in Supabase Auth; do not silently admit
+      // an account that received an immediate session instead of an email challenge.
+      if (data?.session) {
+        await client.auth.signOut({scope:'local'});
+        show('authLogin');
+        say('A regisztráció beállítása hibás: az alkalmazás kezelőjének be kell kapcsolnia az e-mail-megerősítést.',true);
+        return;
+      }
+      pendingSignupEmail = email;
+      show('authSignupSent');
+    } catch { say('A regisztráció nem indítható el. Ellenőrizd az adatokat, vagy próbáld később.',true); }
+    finally {
+      $('signupPassword').value=''; $('signupPasswordConfirm').value='';
+      setBusy('signupSubmit',false);
+    }
+  };
+  $('resendConfirmation').onclick = async () => {
+    if (!client || !pendingSignupEmail || $('resendConfirmation').disabled) return;
+    setBusy('resendConfirmation',true); say('');
+    try {
+      const {error} = await client.auth.resend({type:'signup',email:pendingSignupEmail,
+        options:{emailRedirectTo:confirmationUrl()}});
+      if (error?.status === 429) { say('Túl sok kérés. Várj, mielőtt újra kéred a levelet.',true); return; }
+      if(error) throw error;
+      say('Ha a fiók még nincs megerősítve és a levél elküldhető, új hivatkozást kapsz.');
+    } catch { say('Most nem küldhető új levél. Próbáld később.',true); }
+    finally { setBusy('resendConfirmation',false); }
+  };
+  $('chooseUsernameForm').onsubmit = async ev => {
+    ev.preventDefault(); if (!client || $('chooseUsernameSubmit').disabled) return;
+    const alias = cleanUsername($('chooseUsername').value);
+    if (!validUsername(alias)) { say('A felhasználónév 3–32 karakteres legyen a megengedett karakterekkel.',true); return; }
+    setBusy('chooseUsernameSubmit',true);
+    try {
+      const {data,error} = await client.auth.getSession();
+      if (error) throw error;
+      await openWithSession(data?.session || null,alias);
+    } catch { say('Nem sikerült ellenőrizni a munkamenetet. Jelentkezz be újra.',true); }
+    finally { setBusy('chooseUsernameSubmit',false); }
+  };
+  $('chooseUsernameCancel').onclick = signOut;
   $('forgotButton').onclick = () => show('authForgot');
   $('backLogin').onclick = () => show('authLogin');
   $('forgotForm').onsubmit = async e => {
